@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LSGAN para SVHN — Apresentação</title>
+<style>
+:root{--bg:#0b1020;--card:#141b34;--ink:#e8ecff;--mut:#9aa6d6;--a:#7c5cff;--b:#22d3ee;--c:#ff6b9d;--d:#fbbf24}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,Segoe UI,Roboto,sans-serif;overflow:hidden}
+body:before{content:"";position:fixed;inset:0;background:radial-gradient(circle at 15% 20%,#7c5cff33,transparent 45%),radial-gradient(circle at 85% 80%,#22d3ee26,transparent 45%);pointer-events:none}
+.slide{position:absolute;inset:0;padding:5vh 7vw 9vh;display:none;flex-direction:column;justify-content:center;gap:2vh;overflow:auto;animation:in .5s ease}
+.slide.on{display:flex}
+@keyframes in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+h1{font-size:clamp(2.2rem,6vw,4.5rem);line-height:1.05;background:linear-gradient(90deg,var(--a),var(--b),var(--c));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:clamp(1.6rem,3.4vw,2.6rem);border-left:6px solid var(--a);padding-left:14px}
+h3{color:var(--b);margin-bottom:.4em}
+p,li{font-size:clamp(1rem,1.7vw,1.3rem);line-height:1.55;color:#cfd6f7}
+ul{padding-left:1.2em}li{margin:.3em 0}
+.sub{color:var(--mut);font-size:1.3rem}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{background:var(--card);border:1px solid #ffffff14;border-radius:16px;padding:18px 22px;box-shadow:0 8px 30px #0006}
+code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--d)}
+.eq{font-family:Georgia,serif;font-size:clamp(1.1rem,2vw,1.6rem);background:#0006;border-radius:12px;padding:14px 20px;color:#fff;overflow-x:auto}
+svg{width:100%;height:auto;max-height:46vh;background:#0004;border-radius:14px}
+svg text{fill:#e8ecff;font:13px system-ui}
+svg .b{fill:#1d2750;stroke:#7c5cff;stroke-width:1.5;rx:8}
+svg .g{fill:#12384a;stroke:#22d3ee;stroke-width:1.5;rx:8}
+svg .r{fill:#4a1a35;stroke:#ff6b9d;stroke-width:1.5;rx:8}
+svg .y{fill:#4a3a10;stroke:#fbbf24;stroke-width:1.5;rx:8}
+svg .l{stroke:#9aa6d6;stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .d{stroke-dasharray:5 4}
+#nav{position:fixed;bottom:0;left:0;right:0;height:7vh;display:flex;align-items:center;justify-content:space-between;padding:0 4vw;background:#0b1020cc;backdrop-filter:blur(6px);z-index:5}
+#bar{position:fixed;top:0;left:0;height:4px;background:linear-gradient(90deg,var(--a),var(--b),var(--c));z-index:6;transition:width .3s}
+button{background:var(--card);color:var(--ink);border:1px solid #ffffff22;border-radius:10px;padding:8px 18px;font-size:1rem;cursor:pointer}
+button:hover{border-color:var(--b)}
+.step{display:flex;gap:14px;align-items:flex-start}.step b{background:var(--a);border-radius:50%;min-width:34px;height:34px;display:grid;place-items:center}
+a{color:var(--b)}
+table{border-collapse:collapse;width:100%}td,th{padding:10px 14px;border-bottom:1px solid #ffffff18;text-align:left;font-size:1.05rem}th{color:var(--b)}
+.tag{display:inline-block;background:#7c5cff33;border:1px solid var(--a);border-radius:99px;padding:2px 12px;font-size:.9rem;margin:2px}
+.note{color:var(--mut);font-size:.95rem}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+
+<!-- 1. Capa -->
+<section class="slide on">
+  <span class="tag">GAN · PyTorch · SVHN</span>
+  <h1>LSGAN para<br>Street View House Numbers</h1>
+  <p class="sub">Redes Adversariais Generativas de Mínimos Quadrados (Mao et al., 2017) gerando dígitos de números de casas.</p>
+  <p class="note">Use ← → (ou Espaço) para navegar · F para tela cheia</p>
+</section>
+
+<!-- 2. Roteiro -->
+<section class="slide">
+  <h2>Roteiro da apresentação</h2>
+  <div class="grid">
+    <div class="card"><h3>1 · Teoria</h3><p>GAN, o problema da função de perda e a ideia do LSGAN.</p></div>
+    <div class="card"><h3>2 · Rotinas</h3><p>Dados, camadas, arquitetura v1 (incondicional) e v2 (condicional), laço de treino e geração.</p></div>
+    <div class="card"><h3>3 · Fluxo</h3><p>Qual código roda primeiro, segundo… e o que cada um produz.</p></div>
+    <div class="card"><h3>4 · Resultados</h3><p>Tamanho dos modelos, vídeo com as amostras e como reproduzir.</p></div>
+    <div class="card"><h3>5 · Contato</h3><p>Autoria e referências.</p></div>
+  </div>
+</section>
+
+<!-- 3. Teoria: GAN -->
+<section class="slide">
+  <h2>Fundamentos: GANs</h2>
+  <p>Duas redes jogam um jogo: o <b>gerador G</b> transforma ruído <span class="mono">z</span> em imagens falsas; o <b>discriminador D</b> tenta separar imagens reais de falsas. Ao competir, G aprende a distribuição dos dados.</p>
+  <svg viewBox="0 0 760 210">
+    <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#9aa6d6"/></marker></defs>
+    <rect class="y" x="10" y="75" width="90" height="50"/><text x="30" y="105">ruído z</text>
+    <rect class="b" x="150" y="75" width="110" height="50"/><text x="172" y="105">Gerador G</text>
+    <rect class="y" x="310" y="20" width="110" height="50"/><text x="325" y="50">imagem falsa</text>
+    <rect class="y" x="310" y="135" width="110" height="50"/><text x="325" y="165">imagem real</text>
+    <rect class="r" x="480" y="75" width="130" height="50"/><text x="492" y="105">Discriminador D</text>
+    <rect class="g" x="650" y="75" width="95" height="50"/><text x="662" y="105">real / falso?</text>
+    <path class="l" d="M100 100H150"/><path class="l" d="M260 100L310 50"/><path class="l" d="M420 45L480 90"/><path class="l" d="M420 160L480 112"/><path class="l" d="M610 100H650"/>
+    <path class="l d" d="M697 75V8H205V75"/><text x="330" y="22">gradiente da perda de G</text>
+  </svg>
+  <p class="note">A GAN original usa entropia cruzada sigmoide; ela satura para amostras falsas bem classificadas e o gradiente de G desaparece.</p>
+</section>
+
+<!-- 4. Teoria: LSGAN -->
+<section class="slide">
+  <h2>A ideia do LSGAN</h2>
+  <p>Trocar a entropia cruzada por <b>mínimos quadrados</b>: amostras longe da fronteira de decisão continuam sendo penalizadas, mantendo gradientes úteis e treino mais estável. Com rótulos reais = 1 e falsos = 0:</p>
+  <div class="eq">min<sub>D</sub> ½ E<sub>x</sub>[(D(x) − 1)²] + ½ E<sub>z</sub>[D(G(z))²]</div>
+  <div class="eq">min<sub>G</sub> ½ E<sub>z</sub>[(D(G(z)) − 1)²]</div>
+  <div class="grid">
+    <div class="card"><h3>No código</h3><p><code>loss_D = 0.5*(mean((D1-1)**2) + mean(D2**2))</code><br><code>loss_G = 0.5*mean((D2-1)**2)</code></p></div>
+    <div class="card"><h3>Saída de D</h3><p>Linear, sem sigmoide: D devolve um escalar real, não uma probabilidade.</p></div>
+    <div class="card"><h3>Otimizador</h3><p>Adam, lr = 0,001, β₁ = 0,5.</p></div>
+  </div>
+</section>
+
+<!-- 5. Dados -->
+<section class="slide">
+  <h2>Rotina: dados — <code>lsgan_common.py</code></h2>
+  <svg viewBox="0 0 760 170">
+    <rect class="y" x="10" y="55" width="130" height="60"/><text x="25" y="82">test_32x32.mat</text><text x="25" y="100">X(32,32,3,N)</text>
+    <rect class="b" x="190" y="55" width="130" height="60"/><text x="205" y="82">create()</text><text x="205" y="100">transpõe → NCHW</text>
+    <rect class="b" x="370" y="55" width="130" height="60"/><text x="385" y="82">x / 127.5 − 1</text><text x="385" y="100">faixa [−1, 1]</text>
+    <rect class="b" x="550" y="20" width="190" height="50"/><text x="565" y="50">fetch_data(): mini-lotes</text>
+    <rect class="b" x="550" y="100" width="190" height="50"/><text x="565" y="130">one_hot_labels(): 10→0</text>
+    <path class="l" d="M140 85H190"/><path class="l" d="M320 85H370"/><path class="l" d="M500 75L550 48"/><path class="l" d="M500 95L550 122"/>
+  </svg>
+  <ul>
+    <li>Apenas 20% do arquivo é usado no treino (limite computacional).</li>
+    <li>No SVHN o dígito 0 vem como rótulo 10; <code>one_hot_labels</code> corrige isso.</li>
+    <li>Camadas imitam o TF-slim: padding <i>SAME</i>, Xavier uniforme e batch norm com ε = 1e-3.</li>
+  </ul>
+</section>
+
+<!-- 6. v1 -->
+<section class="slide">
+  <h2>Rotina: <code>lsgan_v1.py</code> — incondicional</h2>
+  <svg viewBox="0 0 780 250">
+    <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#9aa6d6"/></marker></defs>
+    <text x="10" y="20" style="fill:#7c5cff;font-weight:700">Gerador</text>
+    <rect class="y" x="10" y="30" width="70" height="44"/><text x="22" y="56">z (64)</text>
+    <rect class="b" x="100" y="30" width="95" height="44"/><text x="108" y="50">FC+BN</text><text x="108" y="66">2×2×256</text>
+    <rect class="b" x="215" y="30" width="95" height="44"/><text x="222" y="50">convT ×2</text><text x="222" y="66">4×4×256</text>
+    <rect class="b" x="330" y="30" width="95" height="44"/><text x="337" y="50">convT ×2</text><text x="337" y="66">8×8×256</text>
+    <rect class="b" x="445" y="30" width="95" height="44"/><text x="452" y="50">convT ×2</text><text x="452" y="66">16×16×128</text>
+    <rect class="b" x="560" y="30" width="95" height="44"/><text x="567" y="50">convT ×2</text><text x="567" y="66">32×32×64</text>
+    <rect class="g" x="675" y="30" width="95" height="44"/><text x="682" y="50">convT+tanh</text><text x="682" y="66">32×32×3</text>
+    <path class="l" d="M80 52H100"/><path class="l" d="M195 52H215"/><path class="l" d="M310 52H330"/><path class="l" d="M425 52H445"/><path class="l" d="M540 52H560"/><path class="l" d="M655 52H675"/>
+    <text x="10" y="150" style="fill:#ff6b9d;font-weight:700">Discriminador</text>
+    <rect class="g" x="10" y="160" width="90" height="44"/><text x="18" y="186">32×32×3</text>
+    <rect class="r" x="130" y="160" width="100" height="44"/><text x="138" y="180">conv5 s2</text><text x="138" y="196">16×16×64</text>
+    <rect class="r" x="260" y="160" width="100" height="44"/><text x="268" y="180">conv5+BN</text><text x="268" y="196">8×8×128</text>
+    <rect class="r" x="390" y="160" width="100" height="44"/><text x="398" y="180">conv5+BN</text><text x="398" y="196">4×4×256</text>
+    <rect class="r" x="520" y="160" width="100" height="44"/><text x="528" y="180">conv5+BN</text><text x="528" y="196">2×2×512</text>
+    <rect class="y" x="650" y="160" width="110" height="44"/><text x="660" y="186">FC → escalar</text>
+    <path class="l" d="M100 182H130"/><path class="l" d="M230 182H260"/><path class="l" d="M360 182H390"/><path class="l" d="M490 182H520"/><path class="l" d="M620 182H650"/>
+  </svg>
+  <p>Gera dígitos sem controle de classe. G: ReLU; D: LeakyReLU(0,2). Parâmetros treináveis: G ≈ 2,80 M, D ≈ 4,31 M. <code>mb_size</code> = 128.</p>
+</section>
+
+<!-- 7. v2 -->
+<section class="slide">
+  <h2>Rotina: <code>lsgan_v2.py</code> — condicional</h2>
+  <svg viewBox="0 0 780 260">
+    <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#9aa6d6"/></marker></defs>
+    <text x="10" y="20" style="fill:#7c5cff;font-weight:700">Gerador G(z, y)</text>
+    <rect class="y" x="10" y="30" width="80" height="44"/><text x="20" y="56">z (64)</text>
+    <rect class="y" x="10" y="85" width="80" height="44"/><text x="20" y="111">y (one-hot 10)</text>
+    <rect class="b" x="140" y="55" width="110" height="50"/><text x="150" y="76">concat→FC+BN</text><text x="150" y="94">8×8×128</text>
+    <rect class="b" x="290" y="55" width="110" height="50"/><text x="300" y="76">convT5 s2+BN</text><text x="300" y="94">16×16×128</text>
+    <rect class="g" x="440" y="55" width="120" height="50"/><text x="450" y="76">convT5 s2+tanh</text><text x="450" y="94">32×32×3</text>
+    <path class="l" d="M90 52L140 72"/><path class="l" d="M90 107L140 90"/><path class="l" d="M250 80H290"/><path class="l" d="M400 80H440"/>
+    <text x="10" y="165" style="fill:#ff6b9d;font-weight:700">Discriminador D(x, y)</text>
+    <rect class="g" x="10" y="175" width="80" height="44"/><text x="18" y="201">imagem</text>
+    <rect class="r" x="120" y="175" width="105" height="44"/><text x="128" y="195">conv5 s2</text><text x="128" y="211">16×16×256</text>
+    <rect class="y" x="250" y="175" width="60" height="44"/><text x="258" y="201">+ y</text>
+    <rect class="r" x="335" y="175" width="105" height="44"/><text x="343" y="195">conv5+BN</text><text x="343" y="211">8×8×320</text>
+    <rect class="y" x="465" y="175" width="60" height="44"/><text x="473" y="201">+ y</text>
+    <rect class="r" x="550" y="175" width="100" height="44"/><text x="558" y="195">FC+BN</text><text x="558" y="211">1024</text>
+    <rect class="y" x="670" y="175" width="100" height="44"/><text x="678" y="195">+ y → FC</text><text x="678" y="211">escalar</text>
+    <path class="l" d="M90 197H120"/><path class="l" d="M225 197H250"/><path class="l" d="M310 197H335"/><path class="l" d="M440 197H465"/><path class="l" d="M525 197H550"/><path class="l" d="M650 197H670"/>
+  </svg>
+  <p>O rótulo é concatenado na entrada de G e replicado espacialmente em várias camadas de D. G ≈ 1,03 M e D ≈ 23,78 M de parâmetros. <code>mb_size</code> = 32.</p>
+</section>
+
+<!-- 8. Laço de treino -->
+<section class="slide">
+  <h2>Laço de treino (<code>train()</code>)</h2>
+  <svg viewBox="0 0 780 300">
+    <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#9aa6d6"/></marker></defs>
+    <rect class="y" x="10" y="20" width="140" height="50"/><text x="22" y="42">checkpoint .pt</text><text x="22" y="58">existe? retoma</text>
+    <rect class="b" x="190" y="20" width="150" height="50"/><text x="202" y="42">embaralha dados</text><text x="202" y="58">(semente = step)</text>
+    <rect class="b" x="380" y="20" width="150" height="50"/><text x="392" y="42">para cada lote</text><text x="392" y="58">x_real, y</text>
+    <rect class="r" x="380" y="110" width="170" height="60"/><text x="392" y="132">1) Passo de D</text><text x="392" y="150">D(x)→1, D(G(z).detach())→0</text>
+    <rect class="g" x="380" y="200" width="170" height="60"/><text x="392" y="222">2) Passo de G</text><text x="392" y="240">D(G(z))→1</text>
+    <rect class="y" x="600" y="110" width="160" height="60"/><text x="612" y="132">a cada print_steps:</text><text x="612" y="150">PNG + loss + .pt</text>
+    <path class="l" d="M150 45H190"/><path class="l" d="M340 45H380"/><path class="l" d="M455 70V110"/><path class="l" d="M465 170V200"/><path class="l" d="M550 140H600"/>
+    <path class="l d" d="M380 230H300V45" /><text x="215" y="250">próximo lote / passo</text>
+  </svg>
+  <p>O <code>.detach()</code> impede que o passo de D altere G. Os checkpoints guardam G, D, os dois otimizadores e o último passo.</p>
+</section>
+
+<!-- 9. Geração -->
+<section class="slide">
+  <h2>Rotina: <code>lsgan_generate.py</code></h2>
+  <svg viewBox="0 0 780 170">
+    <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#9aa6d6"/></marker></defs>
+    <rect class="y" x="10" y="55" width="120" height="55"/><text x="22" y="78">LSGAN_v2.pt</text><text x="22" y="96">carrega G</text>
+    <rect class="y" x="170" y="10" width="130" height="50"/><text x="182" y="32">create_y: rótulos</text><text x="182" y="48">iguais p/ 0…9</text>
+    <rect class="y" x="170" y="105" width="130" height="50"/><text x="182" y="135">z ~ U(−1, 1)</text>
+    <rect class="b" x="340" y="55" width="110" height="55"/><text x="352" y="87">G(z, y)</text>
+    <rect class="b" x="490" y="55" width="120" height="55"/><text x="502" y="78">embaralha</text><text x="502" y="96">save_imgs 5×5</text>
+    <rect class="g" x="650" y="55" width="110" height="55"/><text x="662" y="87">PNG final</text>
+    <path class="l" d="M130 80L170 38"/><path class="l" d="M130 90L170 125"/><path class="l" d="M300 38L340 70"/><path class="l" d="M300 130L340 95"/><path class="l" d="M450 83H490"/><path class="l" d="M610 83H650"/>
+  </svg>
+  <p>Gera o mesmo número de amostras de cada dígito, embaralha e salva uma grade 5×5. Troque a lista de classes em <code>create_y</code> para escolher o dígito.</p>
+</section>
+
+<!-- 10. Fluxo -->
+<section class="slide">
+  <h2>Fluxo de informação: quem roda primeiro?</h2>
+  <div class="card step"><b>1</b><div><p><code>pip install -r requirements.txt</code> e colocar <code>test_32x32.mat</code> na pasta.</p></div></div>
+  <div class="card step"><b>2</b><div><p><code>python lsgan_v1.py</code> <i>ou</i> <code>python lsgan_v2.py</code> → <code>lsgan_common.create()</code> lê os dados, <code>train()</code> treina e grava <code>LSGAN_vN_step*.png</code> e <code>LSGAN_vN.pt</code>.</p></div></div>
+  <div class="card step"><b>3</b><div><p><code>python lsgan_generate.py</code> (só após a v2) → importa o <code>Generator</code> de <code>lsgan_v2</code>, lê <code>LSGAN_v2.pt</code> e salva <code>LSGAN_v2_tagmixed.png</code>.</p></div></div>
+  <div class="card step"><b>✓</b><div><p><code>python -m pytest tests</code>: teste de fumaça em CPU com dados sintéticos; não precisa do dataset.</p></div></div>
+  <svg viewBox="0 0 780 80">
+    <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#9aa6d6"/></marker></defs>
+    <rect class="y" x="5" y="20" width="110" height="40"/><text x="15" y="45">.mat SVHN</text>
+    <rect class="b" x="165" y="20" width="130" height="40"/><text x="175" y="45">lsgan_common</text>
+    <rect class="b" x="345" y="20" width="110" height="40"/><text x="355" y="45">lsgan_v2</text>
+    <rect class="y" x="505" y="20" width="110" height="40"/><text x="515" y="45">LSGAN_v2.pt</text>
+    <rect class="g" x="665" y="20" width="110" height="40"/><text x="672" y="45">lsgan_generate</text>
+    <path class="l" d="M115 40H165"/><path class="l" d="M295 40H345"/><path class="l" d="M455 40H505"/><path class="l" d="M615 40H665"/>
+  </svg>
+</section>
+
+<!-- 11. Resultados -->
+<section class="slide">
+  <h2>Resultados</h2>
+  <div class="grid">
+    <div class="card"><h3>Vídeo com as melhores amostras</h3><p>Evolução do treino e dígitos gerados: <a href="https://youtu.be/-3Lr06syV2U" target="_blank" rel="noopener">youtu.be/-3Lr06syV2U</a></p></div>
+    <div class="card"><h3>Tamanho dos modelos</h3>
+      <table><tr><th></th><th>G</th><th>D</th></tr><tr><td>v1</td><td>2,80 M</td><td>4,31 M</td></tr><tr><td>v2</td><td>1,03 M</td><td>23,78 M</td></tr></table></div>
+    <div class="card"><h3>O que esperar</h3><ul><li>v1: dígitos plausíveis, classe aleatória.</li><li>v2: dígito escolhido via rótulo.</li><li>Treino com 20% do dataset.</li></ul></div>
+  </div>
+  <p class="note">Imagens e modelos treinados não ficam no repositório; as gerações de cada passo são salvas como PNG durante o treino.</p>
+</section>
+
+<!-- 12. Contato -->
+<section class="slide">
+  <h2>Contato e referências</h2>
+  <div class="card"><h3>Autor</h3><p>Bernardo Foresti · <a href="mailto:bernardoforesti@yahoo.com.br">bernardoforesti@yahoo.com.br</a><br>GitHub: <a href="https://github.com/bernardoforesti/SVHN_LSGAN" target="_blank" rel="noopener">bernardoforesti/SVHN_LSGAN</a></p></div>
+  <div class="card"><h3>Referências</h3>
+    <p>[1] X. Mao et al. <i>Least Squares Generative Adversarial Networks</i>. arXiv:1611.04076, 2017.<br>
+    [2] Y. Netzer et al. <i>The Street View House Numbers (SVHN) Dataset</i>. <a href="http://ufldl.stanford.edu/housenumbers/" target="_blank" rel="noopener">ufldl.stanford.edu/housenumbers</a></p></div>
+  <p class="sub">Obrigado!</p>
+</section>
+
+<div id="nav"><button id="prev">← Anterior</button><span id="count" class="note"></span><button id="next">Próximo →</button></div>
+<script>
+const S=[...document.querySelectorAll('.slide')];let i=0;
+function go(n){i=Math.max(0,Math.min(S.length-1,n));S.forEach((s,k)=>s.classList.toggle('on',k===i));
+document.getElementById('count').textContent=(i+1)+' / '+S.length;
+document.getElementById('bar').style.width=((i+1)/S.length*100)+'%';location.hash=i+1}
+document.getElementById('prev').onclick=()=>go(i-1);document.getElementById('next').onclick=()=>go(i+1);
+addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();go(i+1)}
+else if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);else if(e.key==='f')document.documentElement.requestFullscreen?.()});
+go((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>
